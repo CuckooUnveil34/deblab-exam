@@ -1,0 +1,595 @@
+HQ-SRV   /   DEBLAB
+DebLab  |  Краткий порядок работы на стенде
+Используй материалы на экзамене только если это разрешено регламентом.
+Это учебные записи, не сценарий для автоматического запуска. Не заменяй системные файлы целиком примерами из симулятора.
+Сначала проверь имя устройства и номера интерфейсов. Указанные пароли учебные.
+Для поиска в less нажми / и набери номер шага, затем Enter. Следующее совпадение — n, выход — q.
+Выполняй блоки по порядку. Если номера пропущены, проверь действия на других машинах в полном файле.
+
+
+05  HQ-SRV · DNS и SSH
+Шагов — 24. Сначала выполни блоки 02.
+
+Настрой сервер HQ и DNS. Установи пакеты для веб-приложения, печати, резервных копий и диагностики за один раз.
+
+[ ] 05.01   HQ-SRV   /   Терминал   ·   стр. 5
+
+nano /etc/apt/sources.list
+
+Поставь # перед deb cdrom в первой строке. Остальные строки оставь без изменений.
+
+Содержимое /etc/apt/sources.list
+
+#deb cdrom:[Debian GNU/Linux 13.1.0 _Trixie_ - Official amd64 DVD Binary-1 with firmware 20250906-10:24]/ trixie main non-free-firmware
+
+deb http://deb.debian.org/debian/ trixie main non-free-firmware
+deb-src http://deb.debian.org/debian/ trixie main non-free-firmware
+
+deb http://security.debian.org/debian-security trixie-security main non-free-firmware
+deb-src http://security.debian.org/debian-security trixie-security main non-free-firmware
+
+deb http://deb.debian.org/debian/ trixie-updates main non-free-firmware
+deb-src http://deb.debian.org/debian/ trixie-updates main non-free-firmware
+
+[ ] 05.02   HQ-SRV   /   Терминал   ·   стр. 6
+
+hostnamectl set-hostname hq-srv.au-team.irpo; exec bash
+
+[ ] 05.03   HQ-SRV   /   Терминал   ·   стр. 37
+
+timedatectl set-timezone Asia/Krasnoyarsk
+
+[ ] 05.04   HQ-SRV   /   Терминал   ·   стр. 37
+
+timedatectl
+
+• Сеть и пакеты
+
+[ ] 05.05   HQ-SRV   /   Терминал   ·   стр. 13
+
+nano /etc/network/interfaces
+
+Содержимое /etc/network/interfaces
+
+source /etc/network/interfaces.d/*
+auto lo
+iface lo inet loopback
+
+auto ens3
+iface ens3 inet static
+    address 192.168.100.2/27
+    gateway 192.168.100.1
+
+[ ] 05.06   HQ-SRV   /   Терминал   ·   стр. 13
+
+systemctl restart networking
+
+[ ] 05.07   HQ-SRV   /   Терминал   ·   стр. 13
+
+ping -c 3 8.8.8.8
+
+[ ] 05.08   HQ-SRV   /   Терминал   ·   стр. 23
+
+apt update && apt install -y openssh-server dnsmasq chrony apache2 mariadb-server mariadb-client php8.4 php8.4-mysqli atop cups printer-driver-cups-pdf fail2ban htop iperf3 sshfs xarchiver
+
+Заполни поля формы
+
+  Запускать iperf3 как демон? (да/нет) → нет
+
+• Пользователь и SSH
+
+[ ] 05.09   HQ-SRV   /   Терминал   ·   стр. 18
+
+adduser --uid 2027 sshuser
+
+Заполни поля формы
+
+  Новый пароль → P@ssw0rd
+
+  Повтори пароль → P@ssw0rd
+
+  Всё верно? [Y/n] → y
+
+[ ] 05.10   HQ-SRV   /   Терминал   ·   стр. 19
+
+usermod -aG sudo sshuser
+
+[ ] 05.11   HQ-SRV   /   Терминал   ·   стр. 19
+
+visudo
+
+Содержимое /etc/sudoers
+
+root ALL=(ALL:ALL) ALL
+%sudo ALL=(ALL:ALL) ALL
+sshuser ALL=(ALL:ALL) NOPASSWD: ALL
+@includedir /etc/sudoers.d
+
+[ ] 05.12   HQ-SRV   /   Терминал   ·   стр. 20
+
+su - sshuser
+
+[ ] 05.13   HQ-SRV   /   Терминал   ·   стр. 20
+
+sudo -i
+
+[ ] 05.14   HQ-SRV   /   Терминал   ·   стр. 24
+
+nano /etc/ssh/sshd_config
+
+Содержимое /etc/ssh/sshd_config
+
+Include /etc/ssh/sshd_config.d/*.conf
+Port 2027
+AllowUsers sshuser
+MaxAuthTries 2
+Banner /etc/ssh_banner
+
+[ ] 05.15   HQ-SRV   /   Терминал   ·   стр. 24
+
+nano /etc/ssh_banner
+
+Содержимое /etc/ssh_banner
+
+**************************
+*                        *
+* Authorized access only *
+*                        *
+**************************
+
+[ ] 05.16   HQ-SRV   /   Терминал   ·   стр. 24
+
+systemctl restart ssh
+
+• DNS
+
+[ ] 05.17   HQ-SRV   /   Терминал   ·   стр. 36
+
+nano /etc/dnsmasq.conf
+
+Содержимое /etc/dnsmasq.conf
+
+interface=ens3
+domain=au-team.irpo
+server=8.8.8.8
+listen-address=192.168.100.2
+no-resolv
+no-hosts
+server=/au-team.irpo/172.16.20.2
+address=/hq-rtr.au-team.irpo/192.168.100.1
+address=/hq-srv.au-team.irpo/192.168.100.2
+address=/hq-cli.au-team.irpo/192.168.200.5
+address=/br-rtr.au-team.irpo/172.16.10.1
+address=/br-fw.au-team.irpo/172.16.20.1
+address=/br-srv.au-team.irpo/172.16.20.2
+address=/docker.au-team.irpo/172.16.2.1
+address=/web.au-team.irpo/172.16.1.1
+ptr-record=2.100.168.192.in-addr.arpa,hq-srv.au-team.irpo
+ptr-record=2.20.16.172.in-addr.arpa,br-srv.au-team.irpo
+
+[ ] 05.18   HQ-SRV   /   Терминал   ·   стр. 36
+
+nano /etc/resolv.conf
+
+Содержимое /etc/resolv.conf
+
+nameserver 127.0.0.1
+
+[ ] 05.19   HQ-SRV   /   Терминал   ·   стр. 36
+
+systemctl restart dnsmasq
+
+[ ] 05.20   HQ-SRV   /   Терминал   ·   стр. 36
+
+ping hq-srv.au-team.irpo
+
+• Время и проверка доступа
+
+[ ] 05.21   HQ-SRV   /   Терминал   ·   стр. 44
+
+nano /etc/chrony/chrony.conf
+
+Содержимое /etc/chrony/chrony.conf
+
+#pool 2.debian.pool.ntp.org iburst
+server 172.16.1.1 iburst
+
+[ ] 05.22   HQ-SRV   /   Терминал   ·   стр. 44
+
+systemctl restart chronyd
+
+[ ] 05.23   HQ-SRV   /   Терминал   ·   стр. 44
+
+chronyc sources
+
+[ ] 05.24   HQ-SRV   /   Терминал   ·   стр. 23
+
+ssh net_admin@192.168.99.1
+
+Заполни поля формы
+
+  Учебный пароль → P@ssw0rd
+
+Проверка. Имя hq-srv.au-team.irpo должно указывать на 192.168.100.2. У сервера SSH порт 2027, а управление HQ-RTR проверяют через адрес VLAN 999 на стандартном порту.
+
+06  HQ-SRV · Веб и CA
+Шагов — 25. Сначала выполни блоки 05.
+
+Распакуй Additional.iso, запусти Apache и MariaDB. Выпусти сертификаты и передай на ISP только публичный CA и серверные пары.
+
+[ ] 06.01   HQ-SRV   /   Терминал   ·   стр. 50
+
+wget http://192.168.227.92:8081/Additional.iso
+
+[ ] 06.02   HQ-SRV   /   Форма   ·   стр. 50
+
+Xarchiver · Извлечь Additional.iso
+
+Заполни поля формы
+
+  Архив → /root/Additional.iso
+
+  Извлечь в → /root
+
+[ ] 06.03   HQ-SRV   /   Терминал   ·   стр. 50
+
+cp /root/Additional/web/dump.sql /tmp
+
+• MariaDB
+
+[ ] 06.04   HQ-SRV   /   Терминал   ·   стр. 50
+
+mysql -u root
+
+[ ] 06.05   HQ-SRV   /   MariaDB   ·   стр. 50
+
+CREATE DATABASE webdb;
+
+[ ] 06.06   HQ-SRV   /   MariaDB   ·   стр. 50
+
+CREATE USER 'web'@'localhost' IDENTIFIED BY 'P@ssw0rd';
+
+[ ] 06.07   HQ-SRV   /   MariaDB   ·   стр. 50
+
+GRANT ALL PRIVILEGES ON webdb.* TO 'web'@'localhost';
+
+[ ] 06.08   HQ-SRV   /   MariaDB   ·   стр. 50
+
+FLUSH PRIVILEGES;
+
+[ ] 06.09   HQ-SRV   /   MariaDB   ·   стр. 50
+
+EXIT;
+
+• Импорт и сайт
+
+[ ] 06.10   HQ-SRV   /   Терминал   ·   стр. 50
+
+mysql -u root webdb < /tmp/dump.sql
+
+[ ] 06.11   HQ-SRV   /   Терминал   ·   стр. 51
+
+mkdir -p /var/www/html
+
+[ ] 06.12   HQ-SRV   /   Терминал   ·   стр. 51
+
+cp /root/Additional/web/index.php /var/www/html
+
+[ ] 06.13   HQ-SRV   /   Терминал   ·   стр. 51
+
+cp /root/Additional/web/logo.png /var/www/html
+
+[ ] 06.14   HQ-SRV   /   Терминал   ·   стр. 51
+
+chown -R www-data:www-data /var/www/html
+
+[ ] 06.15   HQ-SRV   /   Терминал   ·   стр. 51
+
+chmod -R 755 /var/www/html
+
+[ ] 06.16   HQ-SRV   /   Терминал   ·   стр. 51
+
+rm -f /var/www/html/index.html
+
+[ ] 06.17   HQ-SRV   /   Терминал   ·   стр. 51
+
+nano /var/www/html/index.php
+
+Содержимое /var/www/html/index.php
+
+<?php
+$servername = "localhost";
+$username = "web";
+$password = "P@ssw0rd";
+$dbname = "webdb";
+?>
+<img src="logo.png">Учебный сайт
+
+[ ] 06.18   HQ-SRV   /   Терминал   ·   стр. 51
+
+systemctl restart apache2
+
+• Сертификаты
+
+[ ] 06.19   HQ-SRV   /   Терминал   ·   стр. 60
+
+mkdir -p /root/ca && cd /root/ca
+
+[ ] 06.20   HQ-SRV   /   Терминал   ·   стр. 60
+
+openssl req -x509 -newkey rsa:2048 -keyout ca.key -out ca.crt -days 30 -nodes -subj "/CN=au-team.irpo"
+
+[ ] 06.21   HQ-SRV   /   Терминал   ·   стр. 60
+
+openssl req -newkey rsa:2048 -keyout web.key -out web.csr -nodes -subj "/CN=au-team.irpo" -addext "subjectAltName=DNS:web.au-team.irpo"
+
+[ ] 06.22   HQ-SRV   /   Терминал   ·   стр. 60
+
+openssl x509 -req -in web.csr -CA ca.crt -CAkey ca.key -CAcreateserial -out web.crt -days 30 -sha256 -copy_extensions copy
+
+[ ] 06.23   HQ-SRV   /   Терминал   ·   стр. 61
+
+openssl req -newkey rsa:2048 -keyout docker.key -out docker.csr -nodes -subj "/CN=au-team.irpo" -addext "subjectAltName=DNS:docker.au-team.irpo"
+
+[ ] 06.24   HQ-SRV   /   Терминал   ·   стр. 61
+
+openssl x509 -req -in docker.csr -CA ca.crt -CAkey ca.key -CAcreateserial -out docker.crt -days 30 -sha256 -copy_extensions copy
+
+[ ] 06.25   HQ-SRV   /   Форма   ·   стр. 61
+
+Учебная консоль · скопируй серверные файлы в каталог ISP
+
+Заполни поля формы
+
+  Каталог назначения → /etc/nginx/ssl/
+
+  Файлы через пробел → ca.crt web.crt web.key docker.crt docker.key
+
+Проверка. После распаковки ищи dump.sql в /root/Additional/web. Импортируй его после EXIT; из MariaDB. В конце передай на ISP пять файлов. Закрытый ключ ca.key остаётся у центра сертификации.
+
+07  HQ-SRV · Обслуживание
+Шагов — 14. Сначала выполни блоки 05.
+
+Настрой сбор данных каждые 7 минут, виртуальный принтер и ежедневный перезапуск dnsmasq. Подготовь UrBackup в симуляторе.
+
+[ ] 07.01   HQ-SRV   /   Терминал   ·   стр. 64
+
+sed -i 's/^LOGINTERVAL=.*/LOGINTERVAL=420/' /etc/default/atop
+
+[ ] 07.02   HQ-SRV   /   Терминал   ·   стр. 64
+
+systemctl restart atop
+
+[ ] 07.03   HQ-SRV   /   Терминал   ·   стр. 64
+
+systemctl enable atop
+
+[ ] 07.04   HQ-SRV   /   Терминал   ·   стр. 65
+
+systemctl status atop
+
+[ ] 07.05   HQ-SRV   /   Терминал   ·   стр. 65
+
+grep LOGINTERVAL /etc/default/atop
+
+• Принтер CUPS
+
+[ ] 07.06   HQ-SRV   /   Терминал   ·   стр. 65
+
+nano /etc/cups/cupsd.conf
+
+Содержимое /etc/cups/cupsd.conf
+
+MaxLogSize 0
+ErrorPolicy retry-job
+Listen localhost 0.0.0.0:631
+Listen /run/cups/cups.sock
+Browsing Yes
+BrowseLocalProtocols dnssd
+DefaultAuthType Basic
+WebInterface Yes
+IdleExitTimeout 60
+<Location />
+ Order allow,deny
+ Allow all
+</Location>
+
+[ ] 07.07   HQ-SRV   /   Терминал   ·   стр. 66
+
+systemctl restart cups
+
+[ ] 07.08   HQ-SRV   /   Терминал   ·   стр. 66
+
+systemctl enable cups
+
+[ ] 07.09   HQ-SRV   /   Терминал   ·   стр. 66
+
+lpstat -p -d
+
+• Планировщик
+
+[ ] 07.10   HQ-SRV   /   Терминал   ·   стр. 78
+
+crontab -e
+
+Заполни поля формы
+
+  Choose 1–2 [1] → 1
+
+Содержимое /var/spool/cron/crontabs/root
+
+0 8 * * * systemctl restart dnsmasq
+
+[ ] 07.11   HQ-SRV   /   Терминал   ·   стр. 78
+
+crontab -l
+
+[ ] 07.12   HQ-SRV   /   Терминал   ·   стр. 78
+
+systemctl status cron
+
+• UrBackup
+
+Поправка для стенда · 07.13
+На стенде ссылка из гайда ранее вернула HTTP 404. При ошибке загрузки не запускай установку пустого пакета.
+
+[ ] 07.13   HQ-SRV   /   Терминал   ·   стр. 70
+
+wget https://hndl.urbackup.org/Server/latest/urbackup-server_amd64.deb -O /tmp/urbackup-server.deb
+
+[ ] 07.14   HQ-SRV   /   Терминал   ·   стр. 70
+
+apt install -y /tmp/urbackup-server.deb
+
+Заполни поля формы
+
+  Каталог → /backup
+
+Проверка. Проверь LOGINTERVAL=420, принтер PDF, расписание на 08:00 и статус cron. Пакет UrBackup здесь учебный. Ссылка из PDF при реальной загрузке ранее возвращала 404.
+
+12  GRE и маршруты
+Шагов — 17. Сначала выполни блоки 10.
+
+Проверь соседство после перезагрузки, DNS и доступность узлов. У HQ-CLI уже адрес по DHCP.
+
+[ ] 12.15   HQ-SRV   /   Терминал   ·   стр. 31
+
+ping 172.16.20.2
+
+Далее перейди на HQ-CLI.
+
+15  HQ-CLI · Доверие CA
+Шагов — 8. Сначала выполни блоки 10, 14.
+
+Скопируй ca.crt на клиент, проверь HTTP, авторизацию WEB и обе страницы HTTPS.
+
+[ ] 15.01   HQ-SRV   /   Терминал   ·   стр. 62
+
+scp /root/ca/ca.crt sshuser@192.168.200.5:/tmp/
+
+Заполни поля формы
+
+  Учебный пароль → P@ssw0rd
+
+Далее перейди на HQ-CLI.
+
+16  UrBackup · Копия /etc
+Шагов — 10. Сначала выполни блоки 07, 10.
+
+Подключи хранилище и запусти полную копию. Ссылки из гайда работают только в рамках упражнения.
+
+[ ] 16.01   HQ-SRV   /   Терминал   ·   стр. 71
+
+systemctl stop urbackupsrv
+
+[ ] 16.02   HQ-SRV   /   Терминал   ·   стр. 72
+
+sshfs sshuser@192.168.200.5:/backup /backup -o allow_other -o default_permissions -o uid=$(id -u urbackup) -o gid=$(id -g urbackup)
+
+Заполни поля формы
+
+  Учебный пароль → P@ssw0rd
+
+[ ] 16.03   HQ-SRV   /   Терминал   ·   стр. 72
+
+systemctl start urbackupsrv
+
+Далее перейди на HQ-CLI.
+
+16  UrBackup · Копия /etc
+Шагов — 10. Сначала выполни блоки 07, 10.
+
+Подключи хранилище и запусти полную копию. Ссылки из гайда работают только в рамках упражнения.
+
+[ ] 16.06   HQ-SRV   /   Терминал   ·   стр. 73
+
+wget "https://hndl.urbackup.org/Client/2.5.29/UrBackup%20Client%20Linux%202.5.29.sh" -O /tmp/urbackup-client.sh
+
+[ ] 16.07   HQ-SRV   /   Терминал   ·   стр. 73
+
+bash /tmp/urbackup-client.sh
+
+Заполни поля формы
+
+  Enter choice (1–5) → 5
+
+Далее перейди на HQ-CLI.
+
+17  Скорость сети
+Шагов — 3. Сначала выполни блоки 12.
+
+Запусти iperf3, проведи измерение через GRE и сохрани результат на BR-SRV.
+
+Поправка для стенда · 17.01
+Пока сервер слушает, переключись на BR-SRV и сделай шаги 17.02–17.03.
+
+[ ] 17.01   HQ-SRV   /   Терминал   ·   стр. 76
+
+iperf3 -s
+
+Далее перейди на BR-SRV.
+
+18  HQ-SRV · Мониторинг
+Шагов — 1. Сначала выполни блоки 06.
+
+Запусти htop, отфильтруй процессы Apache и добавь снимок в отчёт.
+
+[ ] 18.01   HQ-SRV   /   Терминал   ·   стр. 80
+
+htop
+
+В htop нажми F4, введи apache2 и нажми Enter. Убедись, что видны процессы Apache, затем нажми «Сохранить снимок в отчёт».
+
+19  Fail2ban и журнал SSH
+Шагов — 8. Сначала выполни блоки 13.
+
+После Ansible проверь блокировку на учебных событиях и сохрани журнал неуспешных входов.
+
+[ ] 19.01   HQ-SRV   /   Терминал   ·   стр. 68
+
+nano /etc/fail2ban/jail.local
+
+Содержимое /etc/fail2ban/jail.local
+
+[sshd]
+enabled = true
+port = 2027
+maxretry = 3
+bantime = 1m
+
+[ ] 19.02   HQ-SRV   /   Терминал   ·   стр. 68
+
+systemctl restart fail2ban
+
+[ ] 19.03   HQ-SRV   /   Терминал   ·   стр. 68
+
+systemctl enable fail2ban
+
+Далее перейди на HQ-CLI.
+
+19  Fail2ban и журнал SSH
+Шагов — 8. Сначала выполни блоки 13.
+
+После Ansible проверь блокировку на учебных событиях и сохрани журнал неуспешных входов.
+
+[ ] 19.05   HQ-SRV   /   Терминал   ·   стр. 69
+
+fail2ban-client status sshd
+
+• Выгрузка журнала
+
+[ ] 19.06   HQ-SRV   /   Терминал   ·   стр. 81
+
+journalctl -u ssh | grep "Failed password" > /tmp/failed_logins.txt
+
+[ ] 19.07   HQ-SRV   /   Терминал   ·   стр. 81
+
+ls -l /tmp/failed_logins.txt
+
+[ ] 19.08   HQ-SRV   /   Терминал   ·   стр. 81
+
+cat /tmp/failed_logins.txt
+
+Проверка. Три отказа имитируются учебной формой. Проверь список блокировок и наличие /tmp/failed_logins.txt. Файл может быть пустым, если в журнале нет совпадений.
+
+Открой «Отчёт о тренировке». Проверь зачёт 19 блоков, время по устройствам и снимок htop. Скачай отчёт до сброса режима.

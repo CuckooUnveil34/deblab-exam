@@ -1,0 +1,254 @@
+ISP   /   DEBLAB
+DebLab  |  Краткий порядок работы на стенде
+Используй материалы на экзамене только если это разрешено регламентом.
+Это учебные записи, не сценарий для автоматического запуска. Не заменяй системные файлы целиком примерами из симулятора.
+Сначала проверь имя устройства и номера интерфейсов. Указанные пароли учебные.
+Для поиска в less нажми / и набери номер шага, затем Enter. Следующее совпадение — n, выход — q.
+Выполняй блоки по порядку. Если номера пропущены, проверь действия на других машинах в полном файле.
+
+
+01  ISP · Интернет и время
+Шагов — 17. Начни здесь.
+
+Подготовь выход в Интернет, Chrony и пакеты для обратного прокси. Таймер устройства работает вместе с общим таймером.
+
+[ ] 01.01   ISP   /   Терминал   ·   стр. 5
+
+nano /etc/apt/sources.list
+
+Поставь # перед deb cdrom в первой строке. Остальные строки оставь без изменений.
+
+Содержимое /etc/apt/sources.list
+
+#deb cdrom:[Debian GNU/Linux 13.1.0 _Trixie_ - Official amd64 DVD Binary-1 with firmware 20250906-10:24]/ trixie main non-free-firmware
+
+deb http://deb.debian.org/debian/ trixie main non-free-firmware
+deb-src http://deb.debian.org/debian/ trixie main non-free-firmware
+
+deb http://security.debian.org/debian-security trixie-security main non-free-firmware
+deb-src http://security.debian.org/debian-security trixie-security main non-free-firmware
+
+deb http://deb.debian.org/debian/ trixie-updates main non-free-firmware
+deb-src http://deb.debian.org/debian/ trixie-updates main non-free-firmware
+
+[ ] 01.02   ISP   /   Терминал   ·   стр. 6
+
+hostnamectl set-hostname isp.au-team.irpo; exec bash
+
+[ ] 01.03   ISP   /   Терминал   ·   стр. 37
+
+timedatectl set-timezone Asia/Krasnoyarsk
+
+[ ] 01.04   ISP   /   Терминал   ·   стр. 37
+
+timedatectl
+
+• Интерфейсы и NAT
+
+[ ] 01.05   ISP   /   Терминал   ·   стр. 8
+
+nano /etc/network/interfaces
+
+Содержимое /etc/network/interfaces
+
+source /etc/network/interfaces.d/*
+auto lo
+iface lo inet loopback
+
+auto ens3
+iface ens3 inet dhcp
+
+auto ens4
+iface ens4 inet static
+    address 172.16.1.1/28
+
+auto ens5
+iface ens5 inet static
+    address 172.16.2.1/28
+    post-up nft -f /etc/nftables.conf
+
+[ ] 01.06   ISP   /   Терминал   ·   стр. 9
+
+echo 'net.ipv4.ip_forward=1' > /etc/sysctl.d/sysctl.conf
+
+[ ] 01.07   ISP   /   Терминал   ·   стр. 9
+
+sysctl --system
+
+[ ] 01.08   ISP   /   Терминал   ·   стр. 10
+
+nano /etc/nftables.conf
+
+Содержимое /etc/nftables.conf
+
+#!/usr/sbin/nft -f
+flush ruleset
+table ip nat {
+ chain postrouting {
+  type nat hook postrouting priority 100; policy accept
+  meta l4proto { gre, ipip, ospf } counter return
+  masquerade
+ }
+}
+
+table inet filter {
+ chain input {
+  type filter hook input priority filter;
+ }
+ chain forward {
+  type filter hook forward priority filter;
+ }
+ chain output {
+  type filter hook output priority filter;
+ }
+}
+
+[ ] 01.09   ISP   /   Терминал   ·   стр. 10
+
+nft -c -f /etc/nftables.conf
+
+[ ] 01.10   ISP   /   Терминал   ·   стр. 11
+
+systemctl restart networking
+
+[ ] 01.11   ISP   /   Терминал   ·   стр. 11
+
+ip -br a
+
+• Пакеты и синхронизация
+
+[ ] 01.12   ISP   /   Терминал   ·   стр. 43
+
+apt update && apt install -y chrony nginx apache2-utils openssh-server
+
+[ ] 01.13   ISP   /   Терминал   ·   стр. 44
+
+nano /etc/chrony/chrony.conf
+
+Содержимое /etc/chrony/chrony.conf
+
+#pool 2.debian.pool.ntp.org iburst
+server ntp1.vniiftri.ru iburst prefer minstratum 5
+local stratum 5
+allow 0.0.0.0/0
+
+[ ] 01.14   ISP   /   Терминал   ·   стр. 44
+
+systemctl restart chronyd
+
+[ ] 01.15   ISP   /   Терминал   ·   стр. 44
+
+chronyc sources
+
+• Подготовка прокси
+
+[ ] 01.16   ISP   /   Терминал   ·   стр. 58
+
+htpasswd -bc /etc/nginx/.htpasswd WEB P@ssw0rd
+
+[ ] 01.17   ISP   /   Терминал   ·   стр. 61
+
+mkdir -p /etc/nginx/ssl
+
+Проверка. Внешний ens3 получает адрес по DHCP. У ens4 и ens5 должны быть адреса 172.16.1.1/28 и 172.16.2.1/28. Проверь источник времени командой из шага 15.
+
+14  ISP · Прокси и HTTPS
+Шагов — 9. Сначала выполни блоки 06, 09.
+
+Проверь DNAT для SSH и приложений. Создай итоговый proxy с авторизацией, HTTP и HTTPS в один проход.
+
+[ ] 14.01   ISP   /   Терминал   ·   стр. 53
+
+ssh sshuser@172.16.1.2 -p 2027
+
+Заполни поля формы
+
+  Учебный пароль → P@ssw0rd
+
+[ ] 14.02   ISP   /   Терминал   ·   стр. 53
+
+ssh sshuser@172.16.2.2 -p 2027
+
+Заполни поля формы
+
+  Учебный пароль → P@ssw0rd
+
+[ ] 14.03   ISP   /   Форма   ·   стр. 54
+
+Открой сайт на ISP
+
+Заполни поля формы
+
+  Адрес → http://172.16.1.2:8080
+
+[ ] 14.04   ISP   /   Форма   ·   стр. 54
+
+Открой сайт на ISP
+
+Заполни поля формы
+
+  Адрес → http://172.16.2.2:8080
+
+• Итоговая конфигурация Nginx
+
+[ ] 14.05   ISP   /   Терминал   ·   стр. 56
+
+nano /etc/nginx/sites-available/proxy
+
+Содержимое /etc/nginx/sites-available/proxy
+
+server {
+  listen 80;
+  listen 443 ssl;
+  server_name web.au-team.irpo;
+  ssl_certificate /etc/nginx/ssl/web.crt;
+  ssl_certificate_key /etc/nginx/ssl/web.key;
+  auth_basic "Restricted Access";
+  auth_basic_user_file /etc/nginx/.htpasswd;
+  location / {
+    proxy_pass http://172.16.1.2:8080;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+  }
+}
+server {
+  listen 80;
+  listen 443 ssl;
+  server_name docker.au-team.irpo;
+  ssl_certificate /etc/nginx/ssl/docker.crt;
+  ssl_certificate_key /etc/nginx/ssl/docker.key;
+  location / {
+    proxy_pass http://172.16.2.2:8080;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header Accept-Encoding "";
+    sub_filter 'http://docker.au-team.irpo' 'https://docker.au-team.irpo';
+    sub_filter_once off;
+  }
+}
+
+[ ] 14.06   ISP   /   Терминал   ·   стр. 57
+
+ln -s /etc/nginx/sites-available/proxy /etc/nginx/sites-enabled
+
+[ ] 14.07   ISP   /   Терминал   ·   стр. 57
+
+nano /etc/nginx/nginx.conf
+
+Содержимое /etc/nginx/nginx.conf
+
+events {}
+http {
+ server_names_hash_bucket_size 64;
+ include /etc/nginx/sites-enabled/*;
+}
+
+[ ] 14.08   ISP   /   Терминал   ·   стр. 62
+
+nginx -t
+
+[ ] 14.09   ISP   /   Терминал   ·   стр. 62
+
+systemctl restart nginx
+
+Проверка. Проверь вход по SSH и оба внешних адреса на порту 8080. Перед перезапуском nginx тест конфигурации должен пройти без ошибок.

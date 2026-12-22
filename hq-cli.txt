@@ -1,0 +1,405 @@
+HQ-CLI   /   DEBLAB
+DebLab  |  Краткий порядок работы на стенде
+Используй материалы на экзамене только если это разрешено регламентом.
+Это учебные записи, не сценарий для автоматического запуска. Не заменяй системные файлы целиком примерами из симулятора.
+Сначала проверь имя устройства и номера интерфейсов. Указанные пароли учебные.
+Для поиска в less нажми / и набери номер шага, затем Enter. Следующее совпадение — n, выход — q.
+Выполняй блоки по порядку. Если номера пропущены, проверь действия на других машинах в полном файле.
+
+
+10  HQ-CLI · DHCP и домен
+Шагов — 30. Сначала выполни блоки 08.
+
+У клиента есть исходное подключение NetworkManager. Установи DHCP-клиент, убери дублирующий профиль и получи 192.168.200.5 без временной статики.
+
+[ ] 10.01   HQ-CLI   /   Терминал   ·   стр. 5
+
+nano /etc/apt/sources.list
+
+Поставь # перед deb cdrom в первой строке. Остальные строки оставь без изменений.
+
+Содержимое /etc/apt/sources.list
+
+#deb cdrom:[Debian GNU/Linux 13.1.0 _Trixie_ - Official amd64 DVD Binary-1 with firmware 20250906-10:24]/ trixie main non-free-firmware
+
+deb http://deb.debian.org/debian/ trixie main non-free-firmware
+deb-src http://deb.debian.org/debian/ trixie main non-free-firmware
+
+deb http://security.debian.org/debian-security trixie-security main non-free-firmware
+deb-src http://security.debian.org/debian-security trixie-security main non-free-firmware
+
+deb http://deb.debian.org/debian/ trixie-updates main non-free-firmware
+deb-src http://deb.debian.org/debian/ trixie-updates main non-free-firmware
+
+[ ] 10.02   HQ-CLI   /   Терминал   ·   стр. 6
+
+hostnamectl set-hostname hq-cli.au-team.irpo; exec bash
+
+[ ] 10.03   HQ-CLI   /   Терминал   ·   стр. 37
+
+timedatectl set-timezone Asia/Krasnoyarsk
+
+[ ] 10.04   HQ-CLI   /   Терминал   ·   стр. 37
+
+timedatectl
+
+• DHCP и DNS
+
+[ ] 10.05   HQ-CLI   /   Терминал   ·   стр. 34
+
+apt update && apt install -y openssh-server chrony cups-client isc-dhcp-client
+
+[ ] 10.06   HQ-CLI   /   Терминал   ·   стр. 34
+
+nano /etc/network/interfaces
+
+Содержимое /etc/network/interfaces
+
+source /etc/network/interfaces.d/*
+auto lo
+iface lo inet loopback
+auto ens3
+iface ens3 inet dhcp
+
+[ ] 10.07   HQ-CLI   /   Терминал   ·   стр. 35
+
+nano /etc/dhcp/dhclient.conf
+
+Содержимое /etc/dhcp/dhclient.conf
+
+send dhcp-client-identifier "hq-cli";
+
+[ ] 10.08   HQ-CLI   /   Терминал   ·   стр. 35
+
+nmtui
+
+Заполни поля формы
+
+  Интерфейс для удаления → ens3
+
+[ ] 10.09   HQ-CLI   /   Терминал   ·   стр. 35
+
+systemctl restart networking
+
+[ ] 10.10   HQ-CLI   /   Терминал   ·   стр. 35
+
+ping 8.8.8.8
+
+[ ] 10.11   HQ-CLI   /   Терминал   ·   стр. 36
+
+nano /etc/resolv.conf
+
+Содержимое /etc/resolv.conf
+
+nameserver 192.168.100.2
+
+[ ] 10.12   HQ-CLI   /   Терминал   ·   стр. 36
+
+ping hq-srv.au-team.irpo
+
+• SSH и время
+
+[ ] 10.13   HQ-CLI   /   Терминал   ·   стр. 45
+
+adduser sshuser
+
+Заполни поля формы
+
+  Новый пароль → P@ssw0rd
+
+  Повтори пароль → P@ssw0rd
+
+  Всё верно? [Y/n] → y
+
+[ ] 10.14   HQ-CLI   /   Терминал   ·   стр. 45
+
+usermod -aG sudo sshuser
+
+[ ] 10.15   HQ-CLI   /   Терминал   ·   стр. 44
+
+nano /etc/chrony/chrony.conf
+
+Содержимое /etc/chrony/chrony.conf
+
+#pool 2.debian.pool.ntp.org iburst
+server 172.16.1.1 iburst
+
+[ ] 10.16   HQ-CLI   /   Терминал   ·   стр. 44
+
+systemctl restart chronyd
+
+[ ] 10.17   HQ-CLI   /   Терминал   ·   стр. 44
+
+chronyc sources
+
+• Вход в домен
+
+[ ] 10.18   HQ-CLI   /   Терминал   ·   стр. 41
+
+apt install -y realmd sssd sssd-tools libnss-sss libpam-sss adcli packagekit krb5-user samba-common
+
+[ ] 10.19   HQ-CLI   /   Терминал   ·   стр. 42
+
+realm join -U administrator au-team.irpo
+
+Заполни поля формы
+
+  Учебный пароль → P@ssw0rd
+
+[ ] 10.20   HQ-CLI   /   Терминал   ·   стр. 42
+
+pam-auth-update --enable mkhomedir
+
+[ ] 10.21   HQ-CLI   /   Терминал   ·   стр. 43
+
+realm permit --all
+
+[ ] 10.22   HQ-CLI   /   Терминал   ·   стр. 43
+
+nano /etc/sudoers.d/hq-users
+
+Содержимое /etc/sudoers.d/hq-users
+
+%hq@au-team.irpo ALL=(ALL) /usr/bin/cat, /usr/bin/grep, /usr/bin/id
+
+[ ] 10.23   HQ-CLI   /   Терминал   ·   стр. 43
+
+su - hquser1@au-team.irpo
+
+[ ] 10.24   HQ-CLI   /   Терминал   ·   стр. 43
+
+sudo id
+
+Заполни поля формы
+
+  Учебный пароль → P@ssw0rd
+
+• Браузер и хранилище
+
+[ ] 10.25   HQ-CLI   /   Форма   ·   стр. 54
+
+Загрузка пакета Яндекс Браузера
+
+Заполни поля формы
+
+  Имя файла → Yandex.deb
+
+  Переместить в → /root
+
+[ ] 10.26   HQ-CLI   /   Терминал   ·   стр. 54
+
+apt install -y ./Yandex.deb
+
+[ ] 10.27   HQ-CLI   /   Терминал   ·   стр. 54
+
+yandex-browser-stable --no-sandbox
+
+[ ] 10.28   HQ-CLI   /   Терминал   ·   стр. 71
+
+mkdir -p /backup
+
+[ ] 10.29   HQ-CLI   /   Терминал   ·   стр. 71
+
+chmod 777 /backup
+
+[ ] 10.30   HQ-CLI   /   Терминал   ·   стр. 25
+
+ssh sshuser@192.168.100.2 -p 2027
+
+Заполни поля формы
+
+  Учебный пароль → P@ssw0rd
+
+Проверка. После DHCP нужен адрес 192.168.200.5. Разрешение имён идёт через 192.168.100.2. Проверка sudo id для hquser1 должна показать uid=0.
+
+11  HQ-CLI · Печать и сайты
+Шагов — 6. Сначала выполни блоки 06, 07, 09, 10.
+
+Подключи PDF-принтер, проверь импортированную запись и оба приложения напрямую.
+
+[ ] 11.01   HQ-CLI   /   Терминал   ·   стр. 66
+
+lpadmin -p PDF -E -v ipp://192.168.100.2:631/printers/PDF
+
+[ ] 11.02   HQ-CLI   /   Терминал   ·   стр. 66
+
+lpadmin -d PDF
+
+[ ] 11.03   HQ-CLI   /   Терминал   ·   стр. 66
+
+lpstat -d
+
+• Вход и доступ к сайтам
+
+[ ] 11.04   HQ-CLI   /   Терминал   ·   стр. 56
+
+su - egoff@au-team.irpo
+
+[ ] 11.05   HQ-CLI   /   Форма   ·   стр. 49
+
+Открой сайт на HQ-CLI
+
+Заполни поля формы
+
+  Адрес → http://172.16.20.2:8080
+
+[ ] 11.06   HQ-CLI   /   Форма   ·   стр. 52
+
+Открой сайт на HQ-CLI
+
+Заполни поля формы
+
+  Адрес → http://192.168.100.2
+
+Проверка. Проверь, что принтер по умолчанию называется PDF, пользователь egoff входит в домен и оба сайта доступны по прямым адресам.
+
+12  GRE и маршруты
+Шагов — 17. Сначала выполни блоки 10.
+
+Проверь соседство после перезагрузки, DNS и доступность узлов. У HQ-CLI уже адрес по DHCP.
+
+[ ] 12.16   HQ-CLI   /   Терминал   ·   стр. 31
+
+ping 172.16.20.2
+
+Далее перейди на BR-SRV.
+
+15  HQ-CLI · Доверие CA
+Шагов — 8. Сначала выполни блоки 10, 14.
+
+Скопируй ca.crt на клиент, проверь HTTP, авторизацию WEB и обе страницы HTTPS.
+
+[ ] 15.02   HQ-CLI   /   Форма   ·   стр. 57
+
+Открой сайт на HQ-CLI
+
+Заполни поля формы
+
+  Адрес → http://docker.au-team.irpo
+
+[ ] 15.03   HQ-CLI   /   Форма   ·   стр. 59
+
+Проверь вход на веб-сайт
+
+Заполни поля формы
+
+  Адрес → http://web.au-team.irpo
+
+  Логин → WEB
+
+  Пароль → P@ssw0rd
+
+• Импорт и HTTPS
+
+[ ] 15.04   HQ-CLI   /   Терминал   ·   стр. 63
+
+yandex-browser-stable --no-sandbox
+
+[ ] 15.05   HQ-CLI   /   Форма   ·   стр. 63
+
+Локальные сертификаты → Установленные вами → Импорт
+
+Заполни поля формы
+
+  Адрес настроек → browser://settings/certificates
+
+  Доверенный сертификат → /tmp/ca.crt
+
+[ ] 15.06   HQ-CLI   /   Терминал   ·   стр. 63
+
+yandex-browser-stable --no-sandbox
+
+[ ] 15.07   HQ-CLI   /   Форма   ·   стр. 63
+
+Открой сайт на HQ-CLI
+
+Заполни поля формы
+
+  Адрес → https://web.au-team.irpo
+
+[ ] 15.08   HQ-CLI   /   Форма   ·   стр. 64
+
+Открой сайт на HQ-CLI
+
+Заполни поля формы
+
+  Адрес → https://docker.au-team.irpo
+
+Проверка. На HQ-CLI импортируй именно /tmp/ca.crt. После повторного запуска браузера оба HTTPS-адреса должны открываться без предупреждений.
+
+16  UrBackup · Копия /etc
+Шагов — 10. Сначала выполни блоки 07, 10.
+
+Подключи хранилище и запусти полную копию. Ссылки из гайда работают только в рамках упражнения.
+
+[ ] 16.04   HQ-CLI   /   Форма   ·   стр. 72
+
+UrBackup · Настройки → Пользователи
+
+Заполни поля формы
+
+  Адрес → http://192.168.100.2:55414
+
+  Администратор → irpoadmin
+
+  Пароль → P@ssw0rd
+
+[ ] 16.05   HQ-CLI   /   Форма   ·   стр. 73
+
+UrBackup · Группа и хранилище
+
+Заполни поля формы
+
+  Группа → irpo
+
+  Путь → /backup
+
+Далее перейди на HQ-SRV.
+
+16  UrBackup · Копия /etc
+Шагов — 10. Сначала выполни блоки 07, 10.
+
+Подключи хранилище и запусти полную копию. Ссылки из гайда работают только в рамках упражнения.
+
+[ ] 16.08   HQ-CLI   /   Форма   ·   стр. 74
+
+UrBackup · Добавь клиента и настрой файловые бэкапы
+
+Заполни поля формы
+
+  Клиент → hq-srv.au-team.irpo
+
+  Каталоги → /etc
+
+  Группа → irpo
+
+[ ] 16.09   HQ-CLI   /   Форма   ·   стр. 75
+
+UrBackup · Статус → Запустить бэкап
+
+Заполни поля формы
+
+  Каталог для полной копии → /etc
+
+[ ] 16.10   HQ-CLI   /   Терминал   ·   стр. 75
+
+ls -la /backup/
+
+Проверка. Сначала подключи хранилище, затем запускай сервер. После полного копирования в /backup/ должна появиться папка клиента.
+
+19  Fail2ban и журнал SSH
+Шагов — 8. Сначала выполни блоки 13.
+
+После Ansible проверь блокировку на учебных событиях и сохрани журнал неуспешных входов.
+
+[ ] 19.04   HQ-CLI   /   Форма   ·   стр. 69
+
+Проверка SSH · три учебных отказа
+
+Заполни поля формы
+
+  Команда проверки → ssh sshuser@192.168.100.2 -p 2027
+
+  Число отказов → 3
+
+Далее перейди на HQ-SRV.

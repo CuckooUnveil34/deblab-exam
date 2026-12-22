@@ -1,0 +1,237 @@
+BR-FW   /   DEBLAB
+DebLab  |  Краткий порядок работы на стенде
+Используй материалы на экзамене только если это разрешено регламентом.
+Это учебные записи, не сценарий для автоматического запуска. Не заменяй системные файлы целиком примерами из симулятора.
+Сначала проверь имя устройства и номера интерфейсов. Указанные пароли учебные.
+Для поиска в less нажми / и набери номер шага, затем Enter. Следующее совпадение — n, выход — q.
+Выполняй блоки по порядку. Если номера пропущены, проверь действия на других машинах в полном файле.
+
+
+04  BR-FW · OSPF и SSH
+Шагов — 30. Сначала выполни блоки 03.
+
+Подними сеть филиала, подготовь sshuser для Ansible и настрой FRR.
+
+[ ] 04.01   BR-FW   /   Терминал   ·   стр. 5
+
+nano /etc/apt/sources.list
+
+Поставь # перед deb cdrom в первой строке. Остальные строки оставь без изменений.
+
+Содержимое /etc/apt/sources.list
+
+#deb cdrom:[Debian GNU/Linux 13.1.0 _Trixie_ - Official amd64 DVD Binary-1 with firmware 20250906-10:24]/ trixie main non-free-firmware
+
+deb http://deb.debian.org/debian/ trixie main non-free-firmware
+deb-src http://deb.debian.org/debian/ trixie main non-free-firmware
+
+deb http://security.debian.org/debian-security trixie-security main non-free-firmware
+deb-src http://security.debian.org/debian-security trixie-security main non-free-firmware
+
+deb http://deb.debian.org/debian/ trixie-updates main non-free-firmware
+deb-src http://deb.debian.org/debian/ trixie-updates main non-free-firmware
+
+[ ] 04.02   BR-FW   /   Терминал   ·   стр. 6
+
+hostnamectl set-hostname br-fw.au-team.irpo; exec bash
+
+[ ] 04.03   BR-FW   /   Терминал   ·   стр. 37
+
+timedatectl set-timezone Asia/Krasnoyarsk
+
+[ ] 04.04   BR-FW   /   Терминал   ·   стр. 37
+
+timedatectl
+
+• Интерфейсы и NAT
+
+[ ] 04.05   BR-FW   /   Терминал   ·   стр. 15
+
+nano /etc/network/interfaces
+
+Содержимое /etc/network/interfaces
+
+source /etc/network/interfaces.d/*
+auto lo
+iface lo inet loopback
+
+auto ens3
+iface ens3 inet static
+    address 172.16.10.2/30
+    gateway 172.16.10.1
+
+auto ens4
+iface ens4 inet static
+    address 172.16.20.1/28
+    post-up nft -f /etc/nftables.conf
+
+[ ] 04.06   BR-FW   /   Терминал   ·   стр. 9
+
+echo 'net.ipv4.ip_forward=1' > /etc/sysctl.d/sysctl.conf
+
+[ ] 04.07   BR-FW   /   Терминал   ·   стр. 15
+
+sysctl --system
+
+[ ] 04.08   BR-FW   /   Терминал   ·   стр. 15
+
+nano /etc/nftables.conf
+
+Содержимое /etc/nftables.conf
+
+#!/usr/sbin/nft -f
+flush ruleset
+table ip nat {
+ chain postrouting {
+  type nat hook postrouting priority 100; policy accept
+  meta l4proto { gre, ipip, ospf } counter return
+  masquerade
+ }
+}
+
+table inet filter {
+ chain input {
+  type filter hook input priority filter;
+ }
+ chain forward {
+  type filter hook forward priority filter;
+ }
+ chain output {
+  type filter hook output priority filter;
+ }
+}
+
+[ ] 04.09   BR-FW   /   Терминал   ·   стр. 10
+
+nft -c -f /etc/nftables.conf
+
+[ ] 04.10   BR-FW   /   Терминал   ·   стр. 15
+
+systemctl restart networking
+
+• Доступ по SSH
+
+[ ] 04.11   BR-FW   /   Терминал   ·   стр. 28
+
+apt update && apt install -y openssh-server frr
+
+[ ] 04.12   BR-FW   /   Терминал   ·   стр. 45
+
+adduser sshuser
+
+Заполни поля формы
+
+  Новый пароль → P@ssw0rd
+
+  Повтори пароль → P@ssw0rd
+
+  Всё верно? [Y/n] → y
+
+[ ] 04.13   BR-FW   /   Терминал   ·   стр. 45
+
+usermod -aG sudo sshuser
+
+• FRR
+
+[ ] 04.14   BR-FW   /   Терминал   ·   стр. 29
+
+nano /etc/frr/daemons
+
+Содержимое /etc/frr/daemons
+
+ospfd=yes
+
+[ ] 04.15   BR-FW   /   Терминал   ·   стр. 29
+
+systemctl enable --now frr
+
+[ ] 04.16   BR-FW   /   Терминал   ·   стр. 29
+
+systemctl restart frr
+
+• Консоль vtysh
+
+[ ] 04.17   BR-FW   /   Терминал   ·   стр. 30
+
+vtysh
+
+[ ] 04.18   BR-FW   /   vtysh   ·   стр. 30
+
+conf t
+
+[ ] 04.19   BR-FW   /   vtysh   ·   стр. 30
+
+int ens3
+
+[ ] 04.20   BR-FW   /   vtysh   ·   стр. 30
+
+ip ospf message-digest-key 1 md5 P@ssw0rd
+
+[ ] 04.21   BR-FW   /   vtysh   ·   стр. 30
+
+exit
+
+[ ] 04.22   BR-FW   /   vtysh   ·   стр. 30
+
+router ospf
+
+[ ] 04.23   BR-FW   /   vtysh   ·   стр. 30
+
+router-id 3.3.3.3
+
+[ ] 04.24   BR-FW   /   vtysh   ·   стр. 30
+
+area 0 authentication message-digest
+
+[ ] 04.25   BR-FW   /   vtysh   ·   стр. 30
+
+network 172.16.10.0/30 area 0
+
+[ ] 04.26   BR-FW   /   vtysh   ·   стр. 30
+
+network 172.16.20.0/28 area 0
+
+[ ] 04.27   BR-FW   /   vtysh   ·   стр. 30
+
+exit
+
+[ ] 04.28   BR-FW   /   vtysh   ·   стр. 30
+
+exit
+
+[ ] 04.29   BR-FW   /   vtysh   ·   стр. 30
+
+wr
+
+[ ] 04.30   BR-FW   /   vtysh   ·   стр. 30
+
+exit
+
+Проверка. Адрес ens3 смотрит в сторону BR-RTR, ens4 ведёт к BR-SRV. Для OSPF используй ens3. Перед выходом из vtysh сохрани конфигурацию через wr.
+
+12  GRE и маршруты
+Шагов — 17. Сначала выполни блоки 10.
+
+Проверь соседство после перезагрузки, DNS и доступность узлов. У HQ-CLI уже адрес по DHCP.
+
+[ ] 12.11   BR-FW   /   Терминал   ·   стр. 31
+
+reboot
+
+[ ] 12.12   BR-FW   /   Терминал   ·   стр. 36
+
+nano /etc/resolv.conf
+
+Содержимое /etc/resolv.conf
+
+nameserver 192.168.100.2
+
+[ ] 12.13   BR-FW   /   Терминал   ·   стр. 36
+
+ping hq-srv.au-team.irpo
+
+[ ] 12.14   BR-FW   /   Терминал   ·   стр. 31
+
+vtysh -c "show ip ospf neighbor"
+
+Далее перейди на HQ-SRV.

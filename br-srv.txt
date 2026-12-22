@@ -1,0 +1,427 @@
+BR-SRV   /   DEBLAB
+DebLab  |  Краткий порядок работы на стенде
+Используй материалы на экзамене только если это разрешено регламентом.
+Это учебные записи, не сценарий для автоматического запуска. Не заменяй системные файлы целиком примерами из симулятора.
+Сначала проверь имя устройства и номера интерфейсов. Указанные пароли учебные.
+Для поиска в less нажми / и набери номер шага, затем Enter. Следующее совпадение — n, выход — q.
+Выполняй блоки по порядку. Если номера пропущены, проверь действия на других машинах в полном файле.
+
+
+08  BR-SRV · Домен и время
+Шагов — 33. Сначала выполни блоки 04, 05.
+
+Установи серверные пакеты. Проверь связь с HQ, настрой Chrony, домен и пять учётных записей.
+
+[ ] 08.01   BR-SRV   /   Терминал   ·   стр. 5
+
+nano /etc/apt/sources.list
+
+Поставь # перед deb cdrom в первой строке. Остальные строки оставь без изменений.
+
+Содержимое /etc/apt/sources.list
+
+#deb cdrom:[Debian GNU/Linux 13.1.0 _Trixie_ - Official amd64 DVD Binary-1 with firmware 20250906-10:24]/ trixie main non-free-firmware
+
+deb http://deb.debian.org/debian/ trixie main non-free-firmware
+deb-src http://deb.debian.org/debian/ trixie main non-free-firmware
+
+deb http://security.debian.org/debian-security trixie-security main non-free-firmware
+deb-src http://security.debian.org/debian-security trixie-security main non-free-firmware
+
+deb http://deb.debian.org/debian/ trixie-updates main non-free-firmware
+deb-src http://deb.debian.org/debian/ trixie-updates main non-free-firmware
+
+[ ] 08.02   BR-SRV   /   Терминал   ·   стр. 6
+
+hostnamectl set-hostname br-srv.au-team.irpo; exec bash
+
+[ ] 08.03   BR-SRV   /   Терминал   ·   стр. 37
+
+timedatectl set-timezone Asia/Krasnoyarsk
+
+[ ] 08.04   BR-SRV   /   Терминал   ·   стр. 37
+
+timedatectl
+
+• Связь между офисами
+
+[ ] 08.05   BR-SRV   /   Терминал   ·   стр. 16
+
+nano /etc/network/interfaces
+
+Содержимое /etc/network/interfaces
+
+source /etc/network/interfaces.d/*
+auto lo
+iface lo inet loopback
+
+auto ens3
+iface ens3 inet static
+    address 172.16.20.2/28
+    gateway 172.16.20.1
+
+[ ] 08.06   BR-SRV   /   Терминал   ·   стр. 16
+
+systemctl restart networking
+
+[ ] 08.07   BR-SRV   /   Терминал   ·   стр. 16
+
+ping -c 3 8.8.8.8
+
+[ ] 08.08   BR-SRV   /   Терминал   ·   стр. 31
+
+ping 192.168.100.2
+
+• Пакеты, пользователь и SSH
+
+[ ] 08.09   BR-SRV   /   Терминал   ·   стр. 38
+
+apt update && apt install -y openssh-server chrony ansible sshpass docker.io docker-compose iperf3 xarchiver
+
+Заполни поля формы
+
+  Запускать iperf3 как демон? (да/нет) → нет
+
+[ ] 08.10   BR-SRV   /   Терминал   ·   стр. 19
+
+adduser --uid 2027 sshuser
+
+Заполни поля формы
+
+  Новый пароль → P@ssw0rd
+
+  Повтори пароль → P@ssw0rd
+
+  Всё верно? [Y/n] → y
+
+[ ] 08.11   BR-SRV   /   Терминал   ·   стр. 19
+
+usermod -aG sudo sshuser
+
+[ ] 08.12   BR-SRV   /   Терминал   ·   стр. 19
+
+visudo
+
+Содержимое /etc/sudoers
+
+root ALL=(ALL:ALL) ALL
+%sudo ALL=(ALL:ALL) ALL
+sshuser ALL=(ALL:ALL) NOPASSWD: ALL
+@includedir /etc/sudoers.d
+
+[ ] 08.13   BR-SRV   /   Терминал   ·   стр. 20
+
+su - sshuser
+
+[ ] 08.14   BR-SRV   /   Терминал   ·   стр. 20
+
+sudo -i
+
+[ ] 08.15   BR-SRV   /   Терминал   ·   стр. 24
+
+nano /etc/ssh/sshd_config
+
+Содержимое /etc/ssh/sshd_config
+
+Include /etc/ssh/sshd_config.d/*.conf
+Port 2027
+AllowUsers sshuser
+MaxAuthTries 2
+Banner /etc/ssh_banner
+
+[ ] 08.16   BR-SRV   /   Терминал   ·   стр. 24
+
+nano /etc/ssh_banner
+
+Содержимое /etc/ssh_banner
+
+**************************
+*                        *
+* Authorized access only *
+*                        *
+**************************
+
+[ ] 08.17   BR-SRV   /   Терминал   ·   стр. 24
+
+systemctl restart ssh
+
+• DNS и время
+
+[ ] 08.18   BR-SRV   /   Терминал   ·   стр. 36
+
+nano /etc/resolv.conf
+
+Содержимое /etc/resolv.conf
+
+nameserver 192.168.100.2
+
+[ ] 08.19   BR-SRV   /   Терминал   ·   стр. 36
+
+ping hq-srv.au-team.irpo
+
+[ ] 08.20   BR-SRV   /   Терминал   ·   стр. 45
+
+nano /etc/chrony/chrony.conf
+
+Содержимое /etc/chrony/chrony.conf
+
+#pool 2.debian.pool.ntp.org iburst
+server 172.16.2.1 iburst
+
+[ ] 08.21   BR-SRV   /   Терминал   ·   стр. 45
+
+systemctl restart chronyd
+
+[ ] 08.22   BR-SRV   /   Терминал   ·   стр. 45
+
+chronyc sources
+
+• Samba и Kerberos
+
+[ ] 08.23   BR-SRV   /   Терминал   ·   стр. 38
+
+apt install -y samba smbclient winbind libnss-winbind krb5-user net-tools samba-ad-provision
+
+Заполни поля формы
+
+  Область Kerberos → AU-TEAM.IRPO
+
+  Сервер Kerberos → br-srv.au-team.irpo
+
+  Управляющий сервер → br-srv.au-team.irpo
+
+[ ] 08.24   BR-SRV   /   Терминал   ·   стр. 39
+
+mv /etc/samba/smb.conf /etc/samba/smb.conf.bak
+
+[ ] 08.25   BR-SRV   /   Терминал   ·   стр. 39
+
+systemctl stop smbd nmbd winbind
+
+[ ] 08.26   BR-SRV   /   Терминал   ·   стр. 39
+
+systemctl stop samba-ad-dc
+
+• Домен и политика паролей
+
+[ ] 08.27   BR-SRV   /   Терминал   ·   стр. 40
+
+samba-tool domain provision --use-rfc2307 --interactive
+
+Заполни поля формы
+
+  Realm → AU-TEAM.IRPO
+
+  Domain → AU-TEAM
+
+  Server Role → dc
+
+  DNS backend → SAMBA_INTERNAL
+
+  DNS forwarder → 192.168.100.2
+
+  Administrator password → P@ssw0rd
+
+  Retype password → P@ssw0rd
+
+[ ] 08.28   BR-SRV   /   Терминал   ·   стр. 40
+
+samba-tool domain passwordsettings set --min-pwd-length=8 --account-lockout-threshold=5 --account-lockout-duration=0 --reset-account-lockout-after=30
+
+[ ] 08.29   BR-SRV   /   Терминал   ·   стр. 40
+
+systemctl start smbd nmbd winbind
+
+[ ] 08.30   BR-SRV   /   Терминал   ·   стр. 40
+
+systemctl start samba-ad-dc
+
+[ ] 08.31   BR-SRV   /   Терминал   ·   стр. 40
+
+cp /var/lib/samba/private/krb5.conf /etc/krb5.conf
+
+• Группа и пользователи
+
+[ ] 08.32   BR-SRV   /   Терминал   ·   стр. 40
+
+samba-tool group add hq
+
+[ ] 08.33   BR-SRV   /   Терминал   ·   стр. 41
+
+for i in {1..5}; do samba-tool user create hquser$i 'P@ssw0rd'; samba-tool group addmembers hq hquser$i; done
+
+Проверка. Перед созданием домена проверь доступность HQ-SRV и время. В цикле создаются hquser1–hquser5 и добавляются в hq. Весь цикл вводится одной строкой.
+
+09  BR-SRV · Docker и импорт
+Шагов — 13. Сначала выполни блоки 08.
+
+Один раз распакуй образ для Docker, import.sh и плейбука инвентаризации.
+
+[ ] 09.01   BR-SRV   /   Терминал   ·   стр. 47
+
+wget http://192.168.227.92:8081/Additional.iso
+
+[ ] 09.02   BR-SRV   /   Форма   ·   стр. 47
+
+Xarchiver · Извлечь Additional.iso
+
+Заполни поля формы
+
+  Архив → /root/Additional.iso
+
+  Извлечь в → /root
+
+[ ] 09.03   BR-SRV   /   Терминал   ·   стр. 48
+
+docker image load -i /root/Additional/docker/site_latest.tar
+
+[ ] 09.04   BR-SRV   /   Терминал   ·   стр. 48
+
+docker image load -i /root/Additional/docker/mariadb_latest.tar
+
+[ ] 09.05   BR-SRV   /   Терминал   ·   стр. 48
+
+docker images
+
+• Проект testapp
+
+[ ] 09.06   BR-SRV   /   Терминал   ·   стр. 48
+
+mkdir /root/testapp
+
+[ ] 09.07   BR-SRV   /   Терминал   ·   стр. 48
+
+cd /root/testapp
+
+[ ] 09.08   BR-SRV   /   Терминал   ·   стр. 48
+
+cp /root/Additional/compose.yaml /root/testapp
+
+[ ] 09.09   BR-SRV   /   Терминал   ·   стр. 48
+
+docker compose up -d
+
+[ ] 09.10   BR-SRV   /   Терминал   ·   стр. 49
+
+docker ps
+
+• Импорт учётных записей
+
+[ ] 09.11   BR-SRV   /   Терминал   ·   стр. 55
+
+cd /root/Additional
+
+[ ] 09.12   BR-SRV   /   Терминал   ·   стр. 55
+
+bash import.sh
+
+[ ] 09.13   BR-SRV   /   Терминал   ·   стр. 55
+
+samba-tool user list
+
+Проверка. Проверь оба образа в docker images и два работающих контейнера в docker ps. После импорта проверь наличие egoff в списке Samba.
+
+12  GRE и маршруты
+Шагов — 17. Сначала выполни блоки 10.
+
+Проверь соседство после перезагрузки, DNS и доступность узлов. У HQ-CLI уже адрес по DHCP.
+
+[ ] 12.17   BR-SRV   /   Терминал   ·   стр. 31
+
+ping 192.168.200.5
+
+Проверка. Проверь состояние Full. На HQ-RTR и BR-FW ожидается по одному соседу, на BR-RTR — два. Последние три проверки идут с серверов и клиента.
+
+13  BR-SRV · Ansible
+Шагов — 15. Сначала выполни блоки 09, 10.
+
+Проверь пять узлов, собери PC-INFO и выполни плейбук восстановления FRR.
+
+[ ] 13.01   BR-SRV   /   Терминал   ·   стр. 46
+
+mkdir -p /etc/ansible
+
+[ ] 13.02   BR-SRV   /   Терминал   ·   стр. 46
+
+nano /etc/ansible/ansible.cfg
+
+Содержимое /etc/ansible/ansible.cfg
+
+[defaults]
+host_key_checking=False
+
+Поправка для стенда · 13.03
+У HQ-SRV порт 2027, у HQ-CLI порт 22. При проверке SSH вводи -p без пробела между дефисом и буквой p.
+
+[ ] 13.03   BR-SRV   /   Терминал   ·   стр. 46
+
+nano /etc/ansible/hosts
+
+Содержимое /etc/ansible/hosts
+
+[all]
+hq-rtr ansible_host=192.168.100.1 ansible_user=net_admin ansible_password=P@ssw0rd
+hq-srv ansible_host=192.168.100.2 ansible_user=sshuser ansible_password=P@ssw0rd ansible_port=2027
+hq-cli ansible_host=192.168.200.5 ansible_user=sshuser ansible_password=P@ssw0rd
+br-rtr ansible_host=172.16.10.1 ansible_user=net_admin ansible_password=P@ssw0rd
+br-fw ansible_host=172.16.10.2 ansible_user=sshuser ansible_password=P@ssw0rd
+[all:vars]
+ansible_python_interpreter=/usr/bin/python3.13
+ansible_become_password=P@ssw0rd
+
+[ ] 13.04   BR-SRV   /   Терминал   ·   стр. 46
+
+ansible all -m ping
+
+• Сбор сведений
+
+[ ] 13.05   BR-SRV   /   Терминал   ·   стр. 67
+
+mkdir -p /etc/ansible/PC-INFO
+
+[ ] 13.06   BR-SRV   /   Терминал   ·   стр. 67
+
+cp /root/Additional/playbook/get_hostname_address.yml /etc/ansible/
+
+[ ] 13.07   BR-SRV   /   Терминал   ·   стр. 67
+
+ansible-playbook -i /etc/ansible/hosts /etc/ansible/get_hostname_address.yml
+
+[ ] 13.08   BR-SRV   /   Терминал   ·   стр. 68
+
+ls -l /etc/ansible/PC-INFO/
+
+[ ] 13.09   BR-SRV   /   Терминал   ·   стр. 68
+
+cat /etc/ansible/PC-INFO/hq-srv.yml
+
+[ ] 13.10   BR-SRV   /   Терминал   ·   стр. 68
+
+cat /etc/ansible/PC-INFO/hq-cli.yml
+
+• Восстановление FRR
+
+[ ] 13.11   BR-SRV   /   Терминал   ·   стр. 79
+
+wget http://192.168.227.92:8081/frr_recovery.yml -O /etc/ansible/frr_recovery.yml
+
+[ ] 13.12   BR-SRV   /   Терминал   ·   стр. 79
+
+ansible-playbook -i /etc/ansible/hosts /etc/ansible/frr_recovery.yml
+
+Далее перейди на BR-RTR.
+
+17  Скорость сети
+Шагов — 3. Сначала выполни блоки 12.
+
+Запусти iperf3, проведи измерение через GRE и сохрани результат на BR-SRV.
+
+[ ] 17.02   BR-SRV   /   Терминал   ·   стр. 77
+
+iperf3 -c 192.168.100.2 -t 10 | tee /tmp/speedtest.txt
+
+[ ] 17.03   BR-SRV   /   Терминал   ·   стр. 77
+
+cat /tmp/speedtest.txt
+
+Проверка. Сервер iperf3 оставь запущенным на HQ-SRV. На BR-SRV проверь, что вывод теста попал в /tmp/speedtest.txt.

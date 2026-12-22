@@ -1,0 +1,399 @@
+HQ-RTR   /   DEBLAB
+DebLab  |  Краткий порядок работы на стенде
+Используй материалы на экзамене только если это разрешено регламентом.
+Это учебные записи, не сценарий для автоматического запуска. Не заменяй системные файлы целиком примерами из симулятора.
+Сначала проверь имя устройства и номера интерфейсов. Указанные пароли учебные.
+Для поиска в less нажми / и набери номер шага, затем Enter. Следующее совпадение — n, выход — q.
+Выполняй блоки по порядку. Если номера пропущены, проверь действия на других машинах в полном файле.
+
+
+02  HQ-RTR · VLAN и DHCP
+Шагов — 50. Сначала выполни блоки 01.
+
+На стенде ens3 уже поднят. Задай WAN, создай OVS и GRE, затем один раз запиши итоговые interfaces и nftables с пробросом портов.
+
+[ ] 02.01   HQ-RTR   /   Терминал   ·   стр. 5
+
+nano /etc/apt/sources.list
+
+Поставь # перед deb cdrom в первой строке. Остальные строки оставь без изменений.
+
+Содержимое /etc/apt/sources.list
+
+#deb cdrom:[Debian GNU/Linux 13.1.0 _Trixie_ - Official amd64 DVD Binary-1 with firmware 20250906-10:24]/ trixie main non-free-firmware
+
+deb http://deb.debian.org/debian/ trixie main non-free-firmware
+deb-src http://deb.debian.org/debian/ trixie main non-free-firmware
+
+deb http://security.debian.org/debian-security trixie-security main non-free-firmware
+deb-src http://security.debian.org/debian-security trixie-security main non-free-firmware
+
+deb http://deb.debian.org/debian/ trixie-updates main non-free-firmware
+deb-src http://deb.debian.org/debian/ trixie-updates main non-free-firmware
+
+[ ] 02.02   HQ-RTR   /   Терминал   ·   стр. 6
+
+hostnamectl set-hostname hq-rtr.au-team.irpo; exec bash
+
+[ ] 02.03   HQ-RTR   /   Терминал   ·   стр. 37
+
+timedatectl set-timezone Asia/Krasnoyarsk
+
+[ ] 02.04   HQ-RTR   /   Терминал   ·   стр. 37
+
+timedatectl
+
+• Временный WAN и пакеты
+
+Поправка для стенда · 02.05
+На стенде перед временным адресом проверь ip -br a. Если ens3 выключен, выполни ip link set ens3 up. Если 172.16.1.2/28 уже есть, пропусти повторное добавление.
+
+[ ] 02.05   HQ-RTR   /   Терминал   ·   стр. 7
+
+ip addr add 172.16.1.2/28 dev ens3
+
+[ ] 02.06   HQ-RTR   /   Терминал   ·   стр. 7
+
+ip route replace default via 172.16.1.1
+
+[ ] 02.07   HQ-RTR   /   Терминал   ·   стр. 20
+
+apt update && apt install -y openvswitch-switch openssh-server frr isc-dhcp-server
+
+• Администратор
+
+[ ] 02.08   HQ-RTR   /   Терминал   ·   стр. 17
+
+adduser net_admin
+
+Заполни поля формы
+
+  Новый пароль → P@ssw0rd
+
+  Повтори пароль → P@ssw0rd
+
+  Всё верно? [Y/n] → y
+
+[ ] 02.09   HQ-RTR   /   Терминал   ·   стр. 18
+
+usermod -aG sudo net_admin
+
+[ ] 02.10   HQ-RTR   /   Терминал   ·   стр. 18
+
+visudo
+
+Содержимое /etc/sudoers
+
+root ALL=(ALL:ALL) ALL
+%sudo ALL=(ALL:ALL) ALL
+net_admin ALL=(ALL:ALL) NOPASSWD: ALL
+@includedir /etc/sudoers.d
+
+[ ] 02.11   HQ-RTR   /   Терминал   ·   стр. 20
+
+su - net_admin
+
+[ ] 02.12   HQ-RTR   /   Терминал   ·   стр. 20
+
+sudo -i
+
+• Мост и VLAN
+
+[ ] 02.13   HQ-RTR   /   Терминал   ·   стр. 21
+
+ovs-vsctl add-br hq-sw
+
+[ ] 02.14   HQ-RTR   /   Терминал   ·   стр. 21
+
+ovs-vsctl add-port hq-sw ens4 tag=100
+
+[ ] 02.15   HQ-RTR   /   Терминал   ·   стр. 21
+
+ovs-vsctl add-port hq-sw ens5 tag=200
+
+[ ] 02.16   HQ-RTR   /   Терминал   ·   стр. 21
+
+ovs-vsctl add-port hq-sw ens6 tag=999
+
+[ ] 02.17   HQ-RTR   /   Терминал   ·   стр. 21
+
+ovs-vsctl add-port hq-sw vlan100 tag=100 -- set interface vlan100 type=internal
+
+[ ] 02.18   HQ-RTR   /   Терминал   ·   стр. 21
+
+ovs-vsctl add-port hq-sw vlan200 tag=200 -- set interface vlan200 type=internal
+
+[ ] 02.19   HQ-RTR   /   Терминал   ·   стр. 21
+
+ovs-vsctl add-port hq-sw vlan999 tag=999 -- set interface vlan999 type=internal
+
+• GRE и итоговая сеть
+
+Поправка для стенда · 02.20
+На стенде проверь имя GRE через ip -br a и ip -d link show. Используй интерфейс с адресом 10.10.10.1/30. Если это tun1, в vtysh пиши int tun1. Профиль NetworkManager и сетевое устройство могут называться по-разному. Не поднимай пустой gre0 вместо туннеля. Для автозапуска используй действующий профиль NetworkManager. В DebLab имя из упражнения — gre0.
+
+[ ] 02.20   HQ-RTR   /   Терминал   ·   стр. 25
+
+nmtui
+
+Заполни поля формы
+
+  Имя профиля → gre
+
+  Устройство → gre0
+
+  Режим → GRE
+
+  Родитель → ens3
+
+  Локальный IP → 172.16.1.2
+
+  Удалённый IP → 172.16.2.2
+
+  Адрес IPv4 → 10.10.10.1/30
+
+[ ] 02.21   HQ-RTR   /   Терминал   ·   стр. 26
+
+nano /etc/network/interfaces
+
+Содержимое /etc/network/interfaces
+
+source /etc/network/interfaces.d/*
+auto lo
+iface lo inet loopback
+
+auto ens3
+iface ens3 inet static
+    address 172.16.1.2/28
+    gateway 172.16.1.1
+
+auto vlan100
+iface vlan100 inet static
+    address 192.168.100.1/27
+
+auto vlan200
+iface vlan200 inet static
+    address 192.168.200.1/28
+
+auto vlan999
+iface vlan999 inet static
+    address 192.168.99.1/29
+    post-up nft -f /etc/nftables.conf
+    post-up ip link set hq-sw up
+    post-up ip link set gre0 up
+
+[ ] 02.22   HQ-RTR   /   Терминал   ·   стр. 27
+
+nmcli connection modify gre ip-tunnel.ttl 64
+
+• Маршрутизация и NAT
+
+[ ] 02.23   HQ-RTR   /   Терминал   ·   стр. 9
+
+echo 'net.ipv4.ip_forward=1' > /etc/sysctl.d/sysctl.conf
+
+[ ] 02.24   HQ-RTR   /   Терминал   ·   стр. 12
+
+sysctl --system
+
+[ ] 02.25   HQ-RTR   /   Терминал   ·   стр. 52
+
+nano /etc/nftables.conf
+
+Содержимое /etc/nftables.conf
+
+#!/usr/sbin/nft -f
+flush ruleset
+table ip nat {
+ chain prerouting {
+  type nat hook prerouting priority 0; policy accept
+  iifname "ens3" tcp dport 8080 dnat to 192.168.100.2:80
+  iifname "ens3" tcp dport 2027 dnat to 192.168.100.2:2027
+ }
+ chain postrouting {
+  type nat hook postrouting priority 100; policy accept
+  meta l4proto { gre, ipip, ospf } counter return
+  masquerade
+ }
+}
+
+table inet filter {
+ chain input {
+  type filter hook input priority filter;
+ }
+ chain forward {
+  type filter hook forward priority filter;
+ }
+ chain output {
+  type filter hook output priority filter;
+ }
+}
+
+[ ] 02.26   HQ-RTR   /   Терминал   ·   стр. 10
+
+nft -c -f /etc/nftables.conf
+
+Поправка для стенда · 02.27
+На стенде перед перезапуском проверь ip -4 addr show dev ens3. Если адрес 172.16.1.2/28 назначался вручную и ещё присутствует, а в /etc/network/interfaces уже прописаны правильные address и gateway, удали временный адрес из локальной консоли ВМ, затем сразу перезапусти сеть. Через SSH связь может оборваться.
+ip addr del 172.16.1.2/28 dev ens3
+Если адрес уже удалён или сеть работает после перезапуска, повторять удаление не нужно.
+
+[ ] 02.27   HQ-RTR   /   Терминал   ·   стр. 27
+
+systemctl restart networking
+
+[ ] 02.28   HQ-RTR   /   Терминал   ·   стр. 22
+
+ip -br a
+
+• FRR
+
+[ ] 02.29   HQ-RTR   /   Терминал   ·   стр. 29
+
+nano /etc/frr/daemons
+
+Содержимое /etc/frr/daemons
+
+ospfd=yes
+
+[ ] 02.30   HQ-RTR   /   Терминал   ·   стр. 29
+
+systemctl enable --now frr
+
+[ ] 02.31   HQ-RTR   /   Терминал   ·   стр. 29
+
+systemctl restart frr
+
+• Консоль vtysh
+
+[ ] 02.32   HQ-RTR   /   Терминал   ·   стр. 29
+
+vtysh
+
+[ ] 02.33   HQ-RTR   /   vtysh   ·   стр. 29
+
+conf t
+
+[ ] 02.34   HQ-RTR   /   vtysh   ·   стр. 29
+
+int gre0
+
+[ ] 02.35   HQ-RTR   /   vtysh   ·   стр. 29
+
+ip ospf message-digest-key 1 md5 P@ssw0rd
+
+[ ] 02.36   HQ-RTR   /   vtysh   ·   стр. 29
+
+exit
+
+[ ] 02.37   HQ-RTR   /   vtysh   ·   стр. 29
+
+router ospf
+
+[ ] 02.38   HQ-RTR   /   vtysh   ·   стр. 29
+
+router-id 1.1.1.1
+
+[ ] 02.39   HQ-RTR   /   vtysh   ·   стр. 29
+
+area 0 authentication message-digest
+
+[ ] 02.40   HQ-RTR   /   vtysh   ·   стр. 29
+
+network 10.10.10.0/30 area 0
+
+[ ] 02.41   HQ-RTR   /   vtysh   ·   стр. 29
+
+network 192.168.100.0/27 area 0
+
+[ ] 02.42   HQ-RTR   /   vtysh   ·   стр. 29
+
+network 192.168.200.0/28 area 0
+
+[ ] 02.43   HQ-RTR   /   vtysh   ·   стр. 29
+
+network 192.168.99.0/29 area 0
+
+[ ] 02.44   HQ-RTR   /   vtysh   ·   стр. 29
+
+exit
+
+[ ] 02.45   HQ-RTR   /   vtysh   ·   стр. 29
+
+exit
+
+[ ] 02.46   HQ-RTR   /   vtysh   ·   стр. 29
+
+wr
+
+[ ] 02.47   HQ-RTR   /   vtysh   ·   стр. 29
+
+exit
+
+• DHCP
+
+[ ] 02.48   HQ-RTR   /   Терминал   ·   стр. 32
+
+nano /etc/default/isc-dhcp-server
+
+Содержимое /etc/default/isc-dhcp-server
+
+INTERFACESv4="vlan200"
+
+[ ] 02.49   HQ-RTR   /   Терминал   ·   стр. 33
+
+nano /etc/dhcp/dhcpd.conf
+
+Содержимое /etc/dhcp/dhcpd.conf
+
+option domain-name "au-team.irpo";
+option domain-name-servers 192.168.100.2;
+default-lease-time 600;
+max-lease-time 7200;
+ddns-update-style none;
+authoritative;
+subnet 192.168.200.0 netmask 255.255.255.240 {
+ range 192.168.200.2 192.168.200.14;
+ option routers 192.168.200.1;
+}
+host hq-cli {
+ option dhcp-client-identifier "hq-cli";
+ fixed-address 192.168.200.5;
+}
+
+[ ] 02.50   HQ-RTR   /   Терминал   ·   стр. 33
+
+systemctl restart isc-dhcp-server
+
+Проверка. В выводе ip -br a ищи vlan100, vlan200 и vlan999. Временный WAN нужен для установки пакетов. Адреса локальных сетей сразу назначай на VLAN. На шаге 25 запиши обе цепочки NAT вместе.
+
+12  GRE и маршруты
+Шагов — 17. Сначала выполни блоки 10.
+
+Проверь соседство после перезагрузки, DNS и доступность узлов. У HQ-CLI уже адрес по DHCP.
+
+[ ] 12.01   HQ-RTR   /   Терминал   ·   стр. 31
+
+reboot
+
+[ ] 12.02   HQ-RTR   /   Терминал   ·   стр. 36
+
+nano /etc/resolv.conf
+
+Содержимое /etc/resolv.conf
+
+nameserver 192.168.100.2
+
+[ ] 12.03   HQ-RTR   /   Терминал   ·   стр. 36
+
+ping hq-srv.au-team.irpo
+
+[ ] 12.04   HQ-RTR   /   Терминал   ·   стр. 28
+
+ping -c 3 10.10.10.2
+
+[ ] 12.05   HQ-RTR   /   Терминал   ·   стр. 31
+
+vtysh -c "show ip ospf neighbor"
+
+Далее перейди на BR-RTR.

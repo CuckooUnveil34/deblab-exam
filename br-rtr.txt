@@ -1,0 +1,363 @@
+BR-RTR   /   DEBLAB
+DebLab  |  Краткий порядок работы на стенде
+Используй материалы на экзамене только если это разрешено регламентом.
+Это учебные записи, не сценарий для автоматического запуска. Не заменяй системные файлы целиком примерами из симулятора.
+Сначала проверь имя устройства и номера интерфейсов. Указанные пароли учебные.
+Для поиска в less нажми / и набери номер шага, затем Enter. Следующее совпадение — n, выход — q.
+Выполняй блоки по порядку. Если номера пропущены, проверь действия на других машинах в полном файле.
+
+
+03  BR-RTR · GRE и NAT
+Шагов — 43. Сначала выполни блоки 01.
+
+Создай туннель с TTL 64. Настрой пересылку, DNAT, OSPF и время. Вторая сторона GRE может ещё не отвечать.
+
+[ ] 03.01   BR-RTR   /   Терминал   ·   стр. 5
+
+nano /etc/apt/sources.list
+
+Поставь # перед deb cdrom в первой строке. Остальные строки оставь без изменений.
+
+Содержимое /etc/apt/sources.list
+
+#deb cdrom:[Debian GNU/Linux 13.1.0 _Trixie_ - Official amd64 DVD Binary-1 with firmware 20250906-10:24]/ trixie main non-free-firmware
+
+deb http://deb.debian.org/debian/ trixie main non-free-firmware
+deb-src http://deb.debian.org/debian/ trixie main non-free-firmware
+
+deb http://security.debian.org/debian-security trixie-security main non-free-firmware
+deb-src http://security.debian.org/debian-security trixie-security main non-free-firmware
+
+deb http://deb.debian.org/debian/ trixie-updates main non-free-firmware
+deb-src http://deb.debian.org/debian/ trixie-updates main non-free-firmware
+
+[ ] 03.02   BR-RTR   /   Терминал   ·   стр. 6
+
+hostnamectl set-hostname br-rtr.au-team.irpo; exec bash
+
+[ ] 03.03   BR-RTR   /   Терминал   ·   стр. 37
+
+timedatectl set-timezone Asia/Krasnoyarsk
+
+[ ] 03.04   BR-RTR   /   Терминал   ·   стр. 37
+
+timedatectl
+
+• Внешняя сеть
+
+Поправка для стенда · 03.05
+На стенде перед временным адресом проверь ip -br a. Если ens3 выключен, выполни ip link set ens3 up. Если 172.16.2.2/28 уже есть, пропусти повторное добавление.
+
+[ ] 03.05   BR-RTR   /   Терминал   ·   стр. 7
+
+ip addr add 172.16.2.2/28 dev ens3
+
+[ ] 03.06   BR-RTR   /   Терминал   ·   стр. 7
+
+ip route replace default via 172.16.2.1
+
+[ ] 03.07   BR-RTR   /   Терминал   ·   стр. 28
+
+apt update && apt install -y openssh-server frr chrony
+
+• Администратор
+
+[ ] 03.08   BR-RTR   /   Терминал   ·   стр. 17
+
+adduser net_admin
+
+Заполни поля формы
+
+  Новый пароль → P@ssw0rd
+
+  Повтори пароль → P@ssw0rd
+
+  Всё верно? [Y/n] → y
+
+[ ] 03.09   BR-RTR   /   Терминал   ·   стр. 18
+
+usermod -aG sudo net_admin
+
+[ ] 03.10   BR-RTR   /   Терминал   ·   стр. 18
+
+visudo
+
+Содержимое /etc/sudoers
+
+root ALL=(ALL:ALL) ALL
+%sudo ALL=(ALL:ALL) ALL
+net_admin ALL=(ALL:ALL) NOPASSWD: ALL
+@includedir /etc/sudoers.d
+
+[ ] 03.11   BR-RTR   /   Терминал   ·   стр. 20
+
+su - net_admin
+
+[ ] 03.12   BR-RTR   /   Терминал   ·   стр. 20
+
+sudo -i
+
+• GRE и интерфейсы
+
+Поправка для стенда · 03.13
+На стенде проверь имя GRE через ip -br a и ip -d link show. Используй интерфейс с адресом 10.10.10.2/30. Если это tun1, в vtysh пиши int tun1. Профиль NetworkManager и сетевое устройство могут называться по-разному. Не поднимай пустой gre0 вместо туннеля. Для автозапуска используй действующий профиль NetworkManager. В DebLab имя из упражнения — gre0.
+
+[ ] 03.13   BR-RTR   /   Терминал   ·   стр. 27
+
+nmtui
+
+Заполни поля формы
+
+  Имя профиля → gre
+
+  Устройство → gre0
+
+  Режим → GRE
+
+  Родитель → ens3
+
+  Локальный IP → 172.16.2.2
+
+  Удалённый IP → 172.16.1.2
+
+  Адрес IPv4 → 10.10.10.2/30
+
+[ ] 03.14   BR-RTR   /   Терминал   ·   стр. 27
+
+nano /etc/network/interfaces
+
+Содержимое /etc/network/interfaces
+
+source /etc/network/interfaces.d/*
+auto lo
+iface lo inet loopback
+
+auto ens3
+iface ens3 inet static
+    address 172.16.2.2/28
+    gateway 172.16.2.1
+
+auto ens4
+iface ens4 inet static
+    address 172.16.10.1/30
+    post-up nft -f /etc/nftables.conf
+    post-up ip link set gre0 up
+
+[ ] 03.15   BR-RTR   /   Терминал   ·   стр. 28
+
+nmcli connection modify gre ip-tunnel.ttl 64
+
+• NAT и проброс портов
+
+[ ] 03.16   BR-RTR   /   Терминал   ·   стр. 9
+
+echo 'net.ipv4.ip_forward=1' > /etc/sysctl.d/sysctl.conf
+
+[ ] 03.17   BR-RTR   /   Терминал   ·   стр. 14
+
+sysctl --system
+
+[ ] 03.18   BR-RTR   /   Терминал   ·   стр. 53
+
+nano /etc/nftables.conf
+
+Содержимое /etc/nftables.conf
+
+#!/usr/sbin/nft -f
+flush ruleset
+table ip nat {
+ chain prerouting {
+  type nat hook prerouting priority 0; policy accept
+  iifname "ens3" tcp dport 8080 dnat to 172.16.20.2:8080
+  iifname "ens3" tcp dport 2027 dnat to 172.16.20.2:2027
+ }
+ chain postrouting {
+  type nat hook postrouting priority 100; policy accept
+  meta l4proto { gre, ipip, ospf } counter return
+  masquerade
+ }
+}
+
+table inet filter {
+ chain input {
+  type filter hook input priority filter;
+ }
+ chain forward {
+  type filter hook forward priority filter;
+ }
+ chain output {
+  type filter hook output priority filter;
+ }
+}
+
+[ ] 03.19   BR-RTR   /   Терминал   ·   стр. 10
+
+nft -c -f /etc/nftables.conf
+
+Поправка для стенда · 03.20
+На стенде перед перезапуском проверь ip -4 addr show dev ens3. Если адрес 172.16.2.2/28 назначался вручную и ещё присутствует, а в /etc/network/interfaces уже прописаны правильные address и gateway, удали временный адрес из локальной консоли ВМ, затем сразу перезапусти сеть. Через SSH связь может оборваться.
+ip addr del 172.16.2.2/28 dev ens3
+Если адрес уже удалён или сеть работает после перезапуска, повторять удаление не нужно.
+
+[ ] 03.20   BR-RTR   /   Терминал   ·   стр. 28
+
+systemctl restart networking
+
+• FRR
+
+[ ] 03.21   BR-RTR   /   Терминал   ·   стр. 29
+
+nano /etc/frr/daemons
+
+Содержимое /etc/frr/daemons
+
+ospfd=yes
+
+[ ] 03.22   BR-RTR   /   Терминал   ·   стр. 29
+
+systemctl enable --now frr
+
+[ ] 03.23   BR-RTR   /   Терминал   ·   стр. 29
+
+systemctl restart frr
+
+• Консоль vtysh
+
+[ ] 03.24   BR-RTR   /   Терминал   ·   стр. 30
+
+vtysh
+
+[ ] 03.25   BR-RTR   /   vtysh   ·   стр. 30
+
+conf t
+
+[ ] 03.26   BR-RTR   /   vtysh   ·   стр. 30
+
+int gre0
+
+[ ] 03.27   BR-RTR   /   vtysh   ·   стр. 30
+
+ip ospf message-digest-key 1 md5 P@ssw0rd
+
+[ ] 03.28   BR-RTR   /   vtysh   ·   стр. 30
+
+exit
+
+[ ] 03.29   BR-RTR   /   vtysh   ·   стр. 30
+
+int ens4
+
+[ ] 03.30   BR-RTR   /   vtysh   ·   стр. 30
+
+ip ospf message-digest-key 1 md5 P@ssw0rd
+
+[ ] 03.31   BR-RTR   /   vtysh   ·   стр. 30
+
+exit
+
+[ ] 03.32   BR-RTR   /   vtysh   ·   стр. 30
+
+router ospf
+
+[ ] 03.33   BR-RTR   /   vtysh   ·   стр. 30
+
+router-id 2.2.2.2
+
+[ ] 03.34   BR-RTR   /   vtysh   ·   стр. 30
+
+area 0 authentication message-digest
+
+[ ] 03.35   BR-RTR   /   vtysh   ·   стр. 30
+
+network 10.10.10.0/30 area 0
+
+[ ] 03.36   BR-RTR   /   vtysh   ·   стр. 30
+
+network 172.16.10.0/30 area 0
+
+[ ] 03.37   BR-RTR   /   vtysh   ·   стр. 30
+
+exit
+
+[ ] 03.38   BR-RTR   /   vtysh   ·   стр. 30
+
+exit
+
+[ ] 03.39   BR-RTR   /   vtysh   ·   стр. 30
+
+wr
+
+[ ] 03.40   BR-RTR   /   vtysh   ·   стр. 30
+
+exit
+
+• Время
+
+[ ] 03.41   BR-RTR   /   Терминал   ·   стр. 45
+
+nano /etc/chrony/chrony.conf
+
+Содержимое /etc/chrony/chrony.conf
+
+#pool 2.debian.pool.ntp.org iburst
+server 172.16.2.1 iburst
+
+[ ] 03.42   BR-RTR   /   Терминал   ·   стр. 45
+
+systemctl restart chronyd
+
+[ ] 03.43   BR-RTR   /   Терминал   ·   стр. 45
+
+chronyc sources
+
+Проверка. Проверь направление GRE. На BR-RTR локальный адрес 172.16.2.2, удалённый 172.16.1.2. В FRR ключ задаётся и на gre0, и на ens4.
+
+12  GRE и маршруты
+Шагов — 17. Сначала выполни блоки 10.
+
+Проверь соседство после перезагрузки, DNS и доступность узлов. У HQ-CLI уже адрес по DHCP.
+
+[ ] 12.06   BR-RTR   /   Терминал   ·   стр. 31
+
+reboot
+
+[ ] 12.07   BR-RTR   /   Терминал   ·   стр. 36
+
+nano /etc/resolv.conf
+
+Содержимое /etc/resolv.conf
+
+nameserver 192.168.100.2
+
+[ ] 12.08   BR-RTR   /   Терминал   ·   стр. 36
+
+ping hq-srv.au-team.irpo
+
+[ ] 12.09   BR-RTR   /   Терминал   ·   стр. 28
+
+ping -c 3 10.10.10.1
+
+[ ] 12.10   BR-RTR   /   Терминал   ·   стр. 31
+
+vtysh -c "show ip ospf neighbor"
+
+Далее перейди на BR-FW.
+
+13  BR-SRV · Ansible
+Шагов — 15. Сначала выполни блоки 09, 10.
+
+Проверь пять узлов, собери PC-INFO и выполни плейбук восстановления FRR.
+
+[ ] 13.13   BR-RTR   /   Терминал   ·   стр. 80
+
+systemctl is-enabled frr-recovery.service
+
+[ ] 13.14   BR-RTR   /   Терминал   ·   стр. 80
+
+cat /opt/scripts/restart_frr.sh
+
+[ ] 13.15   BR-RTR   /   Терминал   ·   стр. 80
+
+cat /etc/systemd/system/frr-recovery.service
+
+Проверка. Дождись пяти ответов pong. Проверь hq-srv.yml и hq-cli.yml. Последние три шага выполняй на BR-RTR. Служба восстановления должна быть enabled.
